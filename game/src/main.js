@@ -410,7 +410,8 @@ function compassText() {
 
 function renderPanels() {
   el('hud-maze').textContent = (state.mazeIndex + 1) + ' / 18';
-  el('hud-keys').textContent = keysTaken() + ' / 5';
+  el('hud-time').textContent = fmtTime(state.seconds) + ' / ' + fmtTime(state.spec.parTime);
+  el('hud-steps').textContent = state.steps + ' / ' + state.spec.parSteps;
   el('hud-doors').textContent = doorsOpen() + ' / 5';
   const vex = wardenDistance();
   el('hud-warden').textContent = state.won
@@ -470,11 +471,14 @@ function renderPanels() {
 }
 
 // ---------- drawing ----------
+// Deep vault-night floors with lit gold walls: the board reads at
+// thumbnail size against the dark lantern herd, and the red seals,
+// the hero and the exit glow carry the crisis.
 const PALETTES = [
-  { wall: '#1f5c4d', wallTop: '#2a9d8f', floorA: '#f8eed2', floorB: '#f1dfae' },
-  { wall: '#5b3a8e', wallTop: '#8e6cc8', floorA: '#f8eed2', floorB: '#eedcae' },
-  { wall: '#8a4b12', wallTop: '#d98e32', floorA: '#faf0d4', floorB: '#f3e0ae' },
-  { wall: '#14586e', wallTop: '#2a9db8', floorA: '#f8eed2', floorB: '#eee0b2' },
+  { wall: '#b97a08', wallTop: '#ffd60a', floorA: '#14342e', floorB: '#0f2a26' },
+  { wall: '#7c4dff', wallTop: '#c39bff', floorA: '#1d1440', floorB: '#170f33' },
+  { wall: '#d98e32', wallTop: '#ffb703', floorA: '#2a1a08', floorB: '#211305' },
+  { wall: '#2a9db8', wallTop: '#7fe7ff', floorA: '#0b2a3a', floorB: '#082130' },
 ];
 
 function cellGeometry() {
@@ -587,20 +591,21 @@ function drawDawnDoor(c, x, y, size) {
   c.fillRect(x + 3, y + size * 0.62, 5, size * 0.36);
   c.fillRect(x + size - 8, y + size * 0.62, 5, size * 0.36);
   // Name tag sits left of the arch so it never clips at the corner.
-  const tagW = size * 2.9; const tagH = Math.max(17, size * 0.52);
-  const tagX = x - tagW + size * 0.72; const tagY = y + size * 1.06;
-  c.fillStyle = '#ffb703';
-  c.strokeStyle = '#7a5a21'; c.lineWidth = 2;
+  const tagW = size * 4.4; const tagH = Math.max(24, size * 0.72);
+  const tagX = Math.max(4, Math.min(board.width - tagW - 4, x - tagW + size * 0.9));
+  const tagY = y + size * 1.08;
+  c.fillStyle = '#ffd60a';
+  c.strokeStyle = '#fff6df'; c.lineWidth = 3;
   c.beginPath(); c.roundRect(tagX, tagY, tagW, tagH, tagH / 2); c.fill(); c.stroke();
   c.fillStyle = '#3a2403';
-  c.font = '900 ' + Math.max(10, Math.round(size * 0.32)) + 'px Verdana';
+  c.font = '900 ' + Math.max(13, Math.round(size * 0.4)) + 'px Verdana';
   c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillText('☀ DAWN DOOR', tagX + tagW / 2, tagY + tagH / 2 + 1);
+  c.fillText('EXIT ☀ DAWN DOOR', tagX + tagW / 2, tagY + tagH / 2 + 1);
   c.restore();
 }
 
 function drawHero(c, cx, cy, size) {
-  const s = size * 1.42;
+  const s = size * 1.68;
   c.save();
   c.translate(cx, cy);
   c.fillStyle = 'rgba(60,40,10,.3)';
@@ -641,7 +646,7 @@ function drawHero(c, cx, cy, size) {
 // Warden Vex: a horned hunter nearly twice the hero's size, with his
 // name and his distance on a tag that follows him around the board.
 function drawWarden(c, rawCx, rawCy, size) {
-  const s = size * 1.9;
+  const s = size * 2.08;
   const cx = Math.max(s * 0.42, Math.min(board.width - s * 0.42, rawCx));
   const cy = Math.max(s * 0.74, Math.min(board.height - s * 0.48, rawCy));
   const dist = wardenDistance();
@@ -704,7 +709,7 @@ function drawBoard(now) {
   const { cols, rows } = state.spec;
   const pal = PALETTES[state.spec.hue];
   const { size, ox, oy } = cellGeometry();
-  ctx.fillStyle = '#e9d6a4';
+  ctx.fillStyle = '#0a1626';
   ctx.fillRect(0, 0, board.width, board.height);
   const rand = mulberry(state.spec.seed + 99);
 
@@ -715,11 +720,11 @@ function drawBoard(now) {
       ctx.fillStyle = (x + y) % 2 === 0 ? pal.floorA : pal.floorB;
       ctx.fillRect(px, py, size, size);
       if (!explored) {
-        ctx.fillStyle = 'rgba(122,90,33,.20)';
+        ctx.fillStyle = 'rgba(4,10,24,.45)';
         ctx.fillRect(px, py, size, size);
       }
       if (rand() < 0.16) {
-        ctx.fillStyle = 'rgba(138,106,42,.35)';
+        ctx.fillStyle = 'rgba(255,214,10,.28)';
         ctx.beginPath();
         ctx.arc(px + size * (0.25 + rand() * 0.5), py + size * (0.25 + rand() * 0.5), 1.8, 0, Math.PI * 2);
         ctx.fill();
@@ -729,8 +734,8 @@ function drawBoard(now) {
 
   // walked trail
   if (state.trail.length > 1) {
-    ctx.strokeStyle = 'rgba(20,112,92,.5)';
-    ctx.lineWidth = Math.max(3, size * 0.14);
+    ctx.strokeStyle = 'rgba(64,224,208,.75)';
+    ctx.lineWidth = Math.max(3.5, size * 0.16);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.setLineDash([1, size * 0.42]);
     ctx.beginPath();
@@ -848,6 +853,40 @@ function drawBoard(now) {
     oy + (state.wardenRender[1] + 0.5) * size, size);
   drawHero(ctx, ox + (state.renderPos[0] + 0.5) * size,
     oy + (state.renderPos[1] + 0.5) * size, size);
+  drawEventPopups(ox, oy, size);
+}
+
+// Big in-maze event numbers, the way the strongest covers announce a
+// seal opening: the last opened seal pays +600 where it happened, and
+// the key in hand is named next to the hero carrying it.
+function drawEventPopups(ox, oy, size) {
+  const opened = state.doors.map((d, i) => (d.open ? i : -1)).filter((i) => i >= 0);
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (opened.length && !state.won) {
+    const i = opened[opened.length - 1];
+    const d = state.doors[i];
+    const px = ox + (d.x + 0.5) * size;
+    const py = Math.max(size * 0.8, oy + d.y * size - size * 0.55);
+    ctx.font = '900 ' + Math.round(size * 0.62) + 'px Verdana';
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(6,20,16,.9)';
+    const line = 'SEAL ' + ROMAN[i] + ' OPEN +600';
+    ctx.strokeText(line, px, py);
+    ctx.fillStyle = '#7CFC9B';
+    ctx.fillText(line, px, py);
+  }
+  const held = state.keys.findIndex((k, i) => k.taken && !state.doors[i].open);
+  if (held >= 0 && !state.won) {
+    const px = ox + (state.renderPos[0] + 2.6) * size;
+    const py = oy + state.renderPos[1] * size - size * 0.72;
+    ctx.font = '900 ' + Math.round(size * 0.5) + 'px Verdana';
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(40,24,2,.92)';
+    const line = KEY_NAMES[held].toUpperCase() + ' HELD +400';
+    ctx.strokeText(line, px, py);
+    ctx.fillStyle = '#ffd60a';
+    ctx.fillText(line, px, py);
+  }
+  ctx.restore();
 }
 
 function drawMinimap() {
@@ -856,12 +895,12 @@ function drawMinimap() {
   const size = Math.min(mini.width / cols, mini.height / rows);
   const ox = (mini.width - size * cols) / 2;
   const oy = (mini.height - size * rows) / 2;
-  mctx.fillStyle = '#e9d6a4';
+  mctx.fillStyle = '#0a1626';
   mctx.fillRect(0, 0, mini.width, mini.height);
   for (let x = 0; x < cols; x++) {
     for (let y = 0; y < rows; y++) {
       const explored = state.explored.has(x + ',' + y);
-      mctx.fillStyle = explored ? '#fff6df' : '#c9ad72';
+      mctx.fillStyle = explored ? '#f3e2b8' : '#1c3350';
       mctx.fillRect(ox + x * size, oy + y * size, size, size);
     }
   }
