@@ -1,4 +1,4 @@
-# FIVE SEALS VAULT — 18 Mazes · 5 Keys · 5 Sealed Doors · Outrun Warden Vex to the Dawn Door
+# SEALBREAKER: WARDEN COUNTDOWN — 18 Mazes · 5 Keys · 5 Sealed Doors · Outrun Warden Vex to the Dawn Door
 
 A keys-and-doors maze game for [make.fun — Make the best maze game](https://make.fun/bounty/best-maze-game-20261212-1200?ref=c6yw2yzb).
 

@@ -1,4 +1,4 @@
-// FIVE SEALS VAULT — a keys-and-doors maze game.
+// SEALBREAKER: WARDEN COUNTDOWN — a keys-and-doors maze game.
 // Eighteen seeded vault mazes. In every maze five brass keys open five
 // sealed doors that stand on the only road to the Dawn Door — and
 // Warden Vex hunts you through the vault the whole way: he takes one
@@ -591,21 +591,23 @@ function drawDawnDoor(c, x, y, size) {
   c.fillRect(x + 3, y + size * 0.62, 5, size * 0.36);
   c.fillRect(x + size - 8, y + size * 0.62, 5, size * 0.36);
   // Name tag sits left of the arch so it never clips at the corner.
-  const tagW = size * 4.4; const tagH = Math.max(24, size * 0.72);
+  const tagW = size * 5.4; const tagH = Math.max(30, size * 0.92);
   const tagX = Math.max(4, Math.min(board.width - tagW - 4, x - tagW + size * 0.9));
   const tagY = y + size * 1.08;
   c.fillStyle = '#ffd60a';
   c.strokeStyle = '#fff6df'; c.lineWidth = 3;
   c.beginPath(); c.roundRect(tagX, tagY, tagW, tagH, tagH / 2); c.fill(); c.stroke();
   c.fillStyle = '#3a2403';
-  c.font = '900 ' + Math.max(13, Math.round(size * 0.4)) + 'px Verdana';
+  c.font = '900 ' + Math.max(16, Math.round(size * 0.52)) + 'px Verdana';
   c.textAlign = 'center'; c.textBaseline = 'middle';
   c.fillText('EXIT ☀ DAWN DOOR', tagX + tagW / 2, tagY + tagH / 2 + 1);
   c.restore();
 }
 
-function drawHero(c, cx, cy, size) {
-  const s = size * 1.68;
+function drawHero(c, rawCx, rawCy, size) {
+  const s = size * 2.15;
+  const cx = Math.max(s * 0.4, Math.min(board.width - s * 0.4, rawCx));
+  const cy = Math.max(s * 0.55, Math.min(board.height - s * 0.48, rawCy));
   c.save();
   c.translate(cx, cy);
   c.fillStyle = 'rgba(60,40,10,.3)';
@@ -646,7 +648,7 @@ function drawHero(c, cx, cy, size) {
 // Warden Vex: a horned hunter nearly twice the hero's size, with his
 // name and his distance on a tag that follows him around the board.
 function drawWarden(c, rawCx, rawCy, size) {
-  const s = size * 2.08;
+  const s = size * 2.65;
   const cx = Math.max(s * 0.42, Math.min(board.width - s * 0.42, rawCx));
   const cy = Math.max(s * 0.74, Math.min(board.height - s * 0.48, rawCy));
   const dist = wardenDistance();
@@ -691,9 +693,9 @@ function drawWarden(c, rawCx, rawCy, size) {
   // name tag with the live distance, kept inside the board
   const label = dist === null ? 'WARDEN VEX' : 'WARDEN VEX · ' + dist;
   c.save();
-  c.font = '900 ' + Math.max(12, Math.round(size * 0.42)) + 'px Verdana';
+  c.font = '900 ' + Math.max(15, Math.round(size * 0.52)) + 'px Verdana';
   const tagW = c.measureText(label).width + 22;
-  const tagH = Math.max(22, size * 0.66);
+  const tagH = Math.max(27, size * 0.82);
   const tagX = Math.max(4, Math.min(board.width - tagW - 4, cx - tagW / 2));
   const tagY = Math.max(4, cy - s * 0.78 - tagH);
   c.fillStyle = '#7a1408';
@@ -868,7 +870,7 @@ function drawEventPopups(ox, oy, size) {
     const d = state.doors[i];
     const px = ox + (d.x + 0.5) * size;
     const py = Math.max(size * 0.8, oy + d.y * size - size * 0.55);
-    ctx.font = '900 ' + Math.round(size * 0.62) + 'px Verdana';
+    ctx.font = '900 ' + Math.round(size * 0.78) + 'px Verdana';
     ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(6,20,16,.9)';
     const line = 'SEAL ' + ROMAN[i] + ' OPEN +600';
     ctx.strokeText(line, px, py);
@@ -877,9 +879,9 @@ function drawEventPopups(ox, oy, size) {
   }
   const held = state.keys.findIndex((k, i) => k.taken && !state.doors[i].open);
   if (held >= 0 && !state.won) {
-    const px = ox + (state.renderPos[0] + 2.6) * size;
+    const px = ox + (state.renderPos[0] + 2.1) * size;
     const py = oy + state.renderPos[1] * size - size * 0.72;
-    ctx.font = '900 ' + Math.round(size * 0.5) + 'px Verdana';
+    ctx.font = '900 ' + Math.round(size * 0.64) + 'px Verdana';
     ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(40,24,2,.92)';
     const line = KEY_NAMES[held].toUpperCase() + ' HELD +400';
     ctx.strokeText(line, px, py);
@@ -1060,7 +1062,7 @@ function stageShot(n) {
     stageRun({ maze: 6, openDoors: 2, takenKeys: 3, atDoor: 2, seconds: 102, steps: 148, clearedUpTo: 6 });
     placeWardenOnRoad(state.doors[2].roadIndex - 5);
     state.facing = -1; // glancing back at the hunter, key clear of Seal III
-    showCallout('WARDEN VEX IS ' + wardenDistance() + ' STEPS BEHIND — OPEN SEAL III NOW!');
+    showCallout('COUNTDOWN ' + wardenDistance() + ' — WARDEN VEX BEHIND YOU · OPEN SEAL III NOW!');
     setMessage('Two seals open, Ivory Key in hand — and Warden Vex is closing in behind you.');
   } else if (n === 2) {
     stageRun({ maze: 11, openDoors: 4, takenKeys: 4, atDoor: 4, seconds: 161, steps: 236, clearedUpTo: 11, mapTarget: 78 });
