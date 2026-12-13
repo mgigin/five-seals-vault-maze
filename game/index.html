@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>FIVE SEALS VAULT — 18 Mazes · 5 Keys · 5 Sealed Doors · Reach the Dawn Door</title>
+<title>FIVE SEALS VAULT — 18 Mazes · 5 Keys · 5 Sealed Doors · Outrun Warden Vex to the Dawn Door</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='55' r='38' fill='%23ffb703'/%3E%3Crect x='44' y='8' width='12' height='30' fill='%23c93b1d'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -12,14 +12,12 @@
   <header id="hud">
     <div id="brand">
       <div id="brand-title">FIVE SEALS VAULT</div>
-      <div id="brand-sub">18 Mazes · 5 Keys · 5 Sealed Doors · Reach the Dawn Door</div>
+      <div id="brand-sub">18 Mazes · 5 Keys · 5 Sealed Doors · Outrun Warden Vex</div>
     </div>
     <div class="chip"><span class="chip-label">MAZE</span><span class="chip-value" id="hud-maze">7 / 18</span></div>
-    <div class="chip"><span class="chip-label">TIME / PAR</span><span class="chip-value" id="hud-time">0:00 / 2:30</span></div>
-    <div class="chip"><span class="chip-label">STEPS / PAR</span><span class="chip-value" id="hud-steps">0 / 230</span></div>
     <div class="chip"><span class="chip-label">KEYS</span><span class="chip-value gold" id="hud-keys">0 / 5</span></div>
     <div class="chip"><span class="chip-label">DOORS OPEN</span><span class="chip-value coral" id="hud-doors">0 / 5</span></div>
-    <div class="chip"><span class="chip-label">MAP FILLED</span><span class="chip-value teal" id="hud-map">0%</span></div>
+    <div class="chip warden"><span class="chip-label">WARDEN VEX</span><span class="chip-value" id="hud-warden">— STEPS BEHIND</span></div>
     <div class="chip score"><span class="chip-label">SCORE</span><span class="chip-value" id="hud-score">0</span></div>
   </header>
 
@@ -36,8 +34,8 @@
         <canvas id="minimap" width="300" height="188"></canvas>
         <div class="legend">
           <span><i class="dot hero-dot"></i>You</span>
+          <span><i class="dot warden-dot"></i>Warden Vex</span>
           <span><i class="dot key-dot"></i>Key</span>
-          <span><i class="dot door-dot"></i>Sealed door</span>
           <span><i class="dot dawn-dot"></i>Dawn Door</span>
         </div>
       </div>
@@ -59,12 +57,10 @@
   <footer id="tools">
     <div class="tool"><kbd>W A S D</kbd><span>Move</span></div>
     <div class="tool"><kbd>E</kbd><span>Open sealed door</span></div>
-    <div class="tool"><kbd>H</kbd><span>Hint path −150</span></div>
-    <div class="tool"><kbd>R</kbd><span>Restart maze</span></div>
-    <div class="tool"><kbd>[ ]</kbd><span>Pick maze 1–18</span></div>
+    <div class="tool"><kbd>H</kbd><span>Hint −150</span></div>
     <div id="inventory"><span class="inv-label">KEYS HELD</span><span id="inv-keys"></span></div>
     <div id="compass">DAWN DOOR <b id="compass-dist">—</b></div>
-    <div id="message">The vault is open. Five keys, five sealed doors, one Dawn Door.</div>
+    <div id="message">Five keys, five sealed doors — and Warden Vex is hunting you.</div>
   </footer>
 </div>
 <script type="module" src="src/main.js"></script>

@@ -1,8 +1,10 @@
 // FIVE SEALS VAULT — a keys-and-doors maze game.
 // Eighteen seeded vault mazes. In every maze five brass keys open five
-// sealed doors that stand on the only road to the Dawn Door. The vault
-// map fills in as you walk, and every run is timed and counted against
-// the maze's par time and par steps.
+// sealed doors that stand on the only road to the Dawn Door — and
+// Warden Vex hunts you through the vault the whole way: he takes one
+// step for every two of yours, and every catch costs 300 score. The
+// vault map fills in as you walk, and every run is timed and counted
+// against the maze's par time and par steps.
 import { MAZES, SEAL_NAMES, KEY_NAMES, KEY_COLORS } from './mazes.js';
 
 const board = document.getElementById('board');
@@ -168,6 +170,7 @@ const state = {
   spec: null, walls: null, doors: [], keys: [], road: [],
   start: [0, 0], exit: [0, 0],
   player: [0, 0], renderPos: [0, 0], facing: 1,
+  warden: [0, 0], wardenRender: [0, 0], catches: 0,
   explored: new Set(), trail: [],
   steps: 0, seconds: 0, hints: 0, hintPath: null, hintUntil: 0,
   cleared: new Set(), won: false, frozen: false,
@@ -188,6 +191,10 @@ function loadMaze(index, keepCleared) {
   state.player = [...state.start];
   state.renderPos = [...state.start];
   state.facing = 1;
+  // Warden Vex enters at the far corner and hunts from there.
+  state.warden = [0, 0];
+  state.wardenRender = [0, 0];
+  state.catches = 0;
   state.explored = new Set();
   state.trail = [[...state.start]];
   state.steps = 0; state.seconds = 0; state.hints = 0;
@@ -195,7 +202,7 @@ function loadMaze(index, keepCleared) {
   if (!keepCleared) state.cleared = new Set();
   reveal(state.player, 2);
   setMessage('Maze ' + (state.mazeIndex + 1) + ' — ' + spec.name +
-    '. Five keys, five sealed doors, one Dawn Door.');
+    '. Five keys, five sealed doors — Warden Vex is hunting you.');
   hideCallout(); hideBanner();
   renderAll();
 }
@@ -221,12 +228,46 @@ function score() {
   const parBonus = Math.max(0, state.spec.parTime - Math.floor(state.seconds)) * 5;
   const stepBonus = Math.max(0, state.spec.parSteps - state.steps) * 2;
   return Math.max(0, keysTaken() * 400 + doorsOpen() * 600 +
-    mapPercent() * 10 + parBonus + stepBonus - state.hints * 150 +
-    (state.won ? 1000 : 0));
+    mapPercent() * 10 + parBonus + stepBonus - state.hints * 150 -
+    state.catches * 300 + (state.won ? 1000 : 0));
 }
 function fmtTime(s) {
   s = Math.max(0, Math.floor(s));
   return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+
+// ---------- Warden Vex, the hunter ----------
+// He cannot cross a sealed door, so every seal you open is also a wall
+// he must walk around — until you open it for him.
+function wardenPath() {
+  const blocked = new Set(state.doors.filter((d) => !d.open).map((d) => d.x + ',' + d.y));
+  return findPath(state.walls, state.spec.cols, state.spec.rows,
+    state.warden, state.player, blocked);
+}
+function wardenDistance() {
+  const path = wardenPath();
+  return path ? path.length - 1 : null;
+}
+function wardenCaughtYou() {
+  state.catches += 1;
+  state.warden = [0, 0];
+  state.wardenRender = [0, 0];
+  showCallout('WARDEN VEX CAUGHT YOU — −300 SCORE · HE RE-ENTERS AT THE GATE');
+  setMessage('Caught! −300 score. Warden Vex re-enters at the far gate — run.');
+}
+// One warden step for every two of yours, along his shortest road.
+function wardenTurn() {
+  if (state.won) return;
+  if (state.warden[0] === state.player[0] && state.warden[1] === state.player[1]) {
+    wardenCaughtYou();
+    return;
+  }
+  if (state.steps % 2 !== 0) return;
+  const path = wardenPath();
+  if (path && path.length > 1) state.warden = [...path[1]];
+  if (state.warden[0] === state.player[0] && state.warden[1] === state.player[1]) {
+    wardenCaughtYou();
+  }
 }
 
 // ---------- movement ----------
@@ -254,6 +295,7 @@ function tryMove(dirIndex) {
   reveal(state.player, 2);
   collectHere();
   if (nx === state.exit[0] && ny === state.exit[1]) winMaze();
+  else wardenTurn();
   renderAll();
 }
 
@@ -291,6 +333,7 @@ function openDoor(i, stepThrough) {
     state.steps += 1;
     state.trail.push([door.x, door.y]);
     reveal(state.player, 2);
+    wardenTurn();
   }
   renderAll();
   return true;
@@ -367,11 +410,12 @@ function compassText() {
 
 function renderPanels() {
   el('hud-maze').textContent = (state.mazeIndex + 1) + ' / 18';
-  el('hud-time').textContent = fmtTime(state.seconds) + ' / ' + fmtTime(state.spec.parTime);
-  el('hud-steps').textContent = state.steps + ' / ' + state.spec.parSteps;
   el('hud-keys').textContent = keysTaken() + ' / 5';
   el('hud-doors').textContent = doorsOpen() + ' / 5';
-  el('hud-map').textContent = mapPercent() + '%';
+  const vex = wardenDistance();
+  el('hud-warden').textContent = state.won
+    ? 'LEFT BEHIND'
+    : vex === null ? 'SEALED OUT' : vex + (vex === 1 ? ' STEP BEHIND!' : ' STEPS BEHIND');
   el('map-pct').textContent = mapPercent() + '%';
   el('hud-score').textContent = score().toLocaleString('en-US');
   el('atlas-count').textContent = (state.mazeIndex + 1) + ' / 18';
@@ -463,36 +507,59 @@ function drawKeyShape(c, cx, cy, r, color) {
   c.restore();
 }
 
+// Each sealed door is a giant medallion seal, wider than its cell, so
+// the five seals read as the heroes of the board at any size.
 function drawDoor(c, x, y, size, index, open) {
-  const px = x; const py = y;
+  // Keep the whole medallion on the board even for edge-row seals.
+  const cx = Math.max(size * 0.85, Math.min(board.width - size * 0.85, x + size / 2));
+  const cy = Math.max(size * 0.85, Math.min(board.height - size * 0.85, y + size / 2));
   c.save();
   if (open) {
-    c.fillStyle = 'rgba(20,112,92,.25)';
-    c.fillRect(px + 3, py + size - 7, size - 6, 4);
-    c.strokeStyle = '#14705c'; c.lineWidth = 2.5;
-    c.strokeRect(px + 4, py + 4, size - 8, size - 8);
+    c.strokeStyle = '#14705c'; c.lineWidth = Math.max(3.5, size * 0.13);
+    c.beginPath(); c.arc(cx, cy, size * 0.62, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = 'rgba(20,112,92,.16)';
+    c.beginPath(); c.arc(cx, cy, size * 0.62, 0, Math.PI * 2); c.fill();
     c.fillStyle = '#14705c';
-    c.font = '900 ' + Math.round(size * 0.42) + 'px Verdana';
+    c.font = '900 ' + Math.round(size * 0.72) + 'px Verdana';
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText('✓', px + size / 2, py + size / 2 + 1);
+    c.fillText('✓', cx, cy + 1);
   } else {
-    const grad = c.createLinearGradient(px, py, px, py + size);
-    grad.addColorStop(0, '#e4572e'); grad.addColorStop(1, '#a82c12');
-    c.fillStyle = grad;
-    c.beginPath(); c.roundRect(px + 2, py + 2, size - 4, size - 4, 6); c.fill();
-    c.strokeStyle = '#5d1608'; c.lineWidth = 2.5; c.stroke();
-    c.strokeStyle = 'rgba(255,246,223,.85)'; c.lineWidth = 2;
-    c.beginPath();
-    c.moveTo(px + 4, py + size * 0.3); c.lineTo(px + size - 4, py + size * 0.3);
-    c.moveTo(px + 4, py + size * 0.72); c.lineTo(px + size - 4, py + size * 0.72);
-    c.stroke();
+    const glow = c.createRadialGradient(cx, cy, 2, cx, cy, size * 1.25);
+    glow.addColorStop(0, 'rgba(255,112,58,.65)');
+    glow.addColorStop(1, 'rgba(255,112,58,0)');
+    c.fillStyle = glow;
+    c.fillRect(cx - size * 1.25, cy - size * 1.25, size * 2.5, size * 2.5);
+    // outer gold ring with rivets
     c.fillStyle = '#ffb703';
-    c.beginPath(); c.arc(px + size / 2, py + size / 2, size * 0.27, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = '#5d3a05'; c.lineWidth = 2; c.stroke();
-    c.fillStyle = '#3a2403';
-    c.font = '900 ' + Math.round(size * 0.34) + 'px Georgia';
+    c.strokeStyle = '#5d3a05'; c.lineWidth = 2.5;
+    c.beginPath(); c.arc(cx, cy, size * 0.82, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.fillStyle = '#7a5a21';
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4 + Math.PI / 8;
+      c.beginPath();
+      c.arc(cx + Math.cos(a) * size * 0.7, cy + Math.sin(a) * size * 0.7,
+        Math.max(2, size * 0.07), 0, Math.PI * 2);
+      c.fill();
+    }
+    // seal face
+    const grad = c.createRadialGradient(cx - size * 0.2, cy - size * 0.25, 2, cx, cy, size * 0.62);
+    grad.addColorStop(0, '#f0713a'); grad.addColorStop(1, '#a82c12');
+    c.fillStyle = grad;
+    c.strokeStyle = '#5d1608'; c.lineWidth = 2.5;
+    c.beginPath(); c.arc(cx, cy, size * 0.6, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.fillStyle = '#fff6df';
+    c.font = '900 ' + Math.round(size * (ROMAN[index].length > 2 ? 0.44 : 0.56)) + 'px Georgia';
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText(ROMAN[index], px + size / 2, py + size / 2 + 1);
+    c.fillText(ROMAN[index], cx, cy - size * 0.08);
+    // keyhole under the numeral
+    c.fillStyle = '#3a2403';
+    c.beginPath(); c.arc(cx, cy + size * 0.3, size * 0.1, 0, Math.PI * 2); c.fill();
+    c.beginPath();
+    c.moveTo(cx - size * 0.07, cy + size * 0.34);
+    c.lineTo(cx + size * 0.07, cy + size * 0.34);
+    c.lineTo(cx + size * 0.13, cy + size * 0.52);
+    c.lineTo(cx - size * 0.13, cy + size * 0.52);
+    c.closePath(); c.fill();
   }
   c.restore();
 }
@@ -568,6 +635,68 @@ function drawHero(c, cx, cy, size) {
     drawKeyShape(c, handX + state.facing * s * 0.1, handY - s * 0.06, s * 0.17,
       KEY_COLORS[Math.max(0, heldIndex)]);
   }
+  c.restore();
+}
+
+// Warden Vex: a horned hunter nearly twice the hero's size, with his
+// name and his distance on a tag that follows him around the board.
+function drawWarden(c, rawCx, rawCy, size) {
+  const s = size * 1.9;
+  const cx = Math.max(s * 0.42, Math.min(board.width - s * 0.42, rawCx));
+  const cy = Math.max(s * 0.74, Math.min(board.height - s * 0.48, rawCy));
+  const dist = wardenDistance();
+  c.save();
+  c.translate(cx, cy);
+  c.fillStyle = 'rgba(30,8,40,.4)';
+  c.beginPath(); c.ellipse(0, s * 0.44, s * 0.36, s * 0.11, 0, 0, Math.PI * 2); c.fill();
+  // cape
+  const grad = c.createLinearGradient(0, -s * 0.4, 0, s * 0.46);
+  grad.addColorStop(0, '#5b21b6'); grad.addColorStop(1, '#2a0a4a');
+  c.fillStyle = grad;
+  c.strokeStyle = '#17042e'; c.lineWidth = 3;
+  c.beginPath();
+  c.moveTo(0, -s * 0.44);
+  c.quadraticCurveTo(s * 0.4, -s * 0.08, s * 0.36, s * 0.46);
+  c.quadraticCurveTo(s * 0.18, s * 0.34, 0, s * 0.46);
+  c.quadraticCurveTo(-s * 0.18, s * 0.34, -s * 0.36, s * 0.46);
+  c.quadraticCurveTo(-s * 0.4, -s * 0.08, 0, -s * 0.44);
+  c.closePath(); c.fill(); c.stroke();
+  // chest seal-badge
+  c.fillStyle = '#c93b1d'; c.strokeStyle = '#ffb703'; c.lineWidth = 2.5;
+  c.beginPath(); c.arc(0, s * 0.08, s * 0.13, 0, Math.PI * 2); c.fill(); c.stroke();
+  c.fillStyle = '#fff6df';
+  c.font = '900 ' + Math.round(s * 0.16) + 'px Georgia';
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText('V', 0, s * 0.09);
+  // horned helmet + glowing eyes
+  c.strokeStyle = '#e8d5a8'; c.lineWidth = s * 0.07; c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(-s * 0.14, -s * 0.42);
+  c.quadraticCurveTo(-s * 0.34, -s * 0.5, -s * 0.38, -s * 0.66);
+  c.moveTo(s * 0.14, -s * 0.42);
+  c.quadraticCurveTo(s * 0.34, -s * 0.5, s * 0.38, -s * 0.66);
+  c.stroke();
+  c.fillStyle = '#241243';
+  c.strokeStyle = '#17042e'; c.lineWidth = 2.5;
+  c.beginPath(); c.arc(0, -s * 0.34, s * 0.21, 0, Math.PI * 2); c.fill(); c.stroke();
+  c.fillStyle = '#ffd60a';
+  c.beginPath(); c.arc(-s * 0.075, -s * 0.34, s * 0.032, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.arc(s * 0.075, -s * 0.34, s * 0.032, 0, Math.PI * 2); c.fill();
+  c.restore();
+  // name tag with the live distance, kept inside the board
+  const label = dist === null ? 'WARDEN VEX' : 'WARDEN VEX · ' + dist;
+  c.save();
+  c.font = '900 ' + Math.max(12, Math.round(size * 0.42)) + 'px Verdana';
+  const tagW = c.measureText(label).width + 22;
+  const tagH = Math.max(22, size * 0.66);
+  const tagX = Math.max(4, Math.min(board.width - tagW - 4, cx - tagW / 2));
+  const tagY = Math.max(4, cy - s * 0.78 - tagH);
+  c.fillStyle = '#7a1408';
+  c.strokeStyle = '#ffb703'; c.lineWidth = 2.5;
+  c.beginPath(); c.roundRect(tagX, tagY, tagW, tagH, tagH / 2); c.fill(); c.stroke();
+  c.fillStyle = '#fff6df';
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(label, tagX + tagW / 2, tagY + tagH / 2 + 1);
   c.restore();
 }
 
@@ -699,6 +828,24 @@ function drawBoard(now) {
     }
   }
 
+  // the pursuit thread: his shortest road to you, drawn in alarm red
+  const hunt = state.won ? null : wardenPath();
+  if (hunt && hunt.length > 1) {
+    ctx.strokeStyle = 'rgba(201,59,29,.85)';
+    ctx.lineWidth = Math.max(3.5, size * 0.16);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.setLineDash([size * 0.3, size * 0.22]);
+    ctx.beginPath();
+    hunt.slice(0, 9).forEach(([x, y], i) => {
+      const px = ox + (x + 0.5) * size; const py = oy + (y + 0.5) * size;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  drawWarden(ctx, ox + (state.wardenRender[0] + 0.5) * size,
+    oy + (state.wardenRender[1] + 0.5) * size, size);
   drawHero(ctx, ox + (state.renderPos[0] + 0.5) * size,
     oy + (state.renderPos[1] + 0.5) * size, size);
 }
@@ -750,6 +897,11 @@ function drawMinimap() {
   mctx.strokeStyle = '#7a5a21'; mctx.lineWidth = 1.5;
   mctx.beginPath();
   mctx.arc(ox + (state.exit[0] + 0.5) * size, oy + (state.exit[1] + 0.5) * size, size * 0.42, 0, Math.PI * 2);
+  mctx.fill(); mctx.stroke();
+  mctx.fillStyle = '#3b1163';
+  mctx.strokeStyle = '#ffd60a'; mctx.lineWidth = 2;
+  mctx.beginPath();
+  mctx.arc(ox + (state.warden[0] + 0.5) * size, oy + (state.warden[1] + 0.5) * size, size * 0.46, 0, Math.PI * 2);
   mctx.fill(); mctx.stroke();
   mctx.fillStyle = '#e4572e';
   mctx.strokeStyle = '#fff6df'; mctx.lineWidth = 2;
@@ -809,6 +961,8 @@ function loop(now) {
   const glide = Math.min(1, dt * 11);
   state.renderPos[0] += (state.player[0] - state.renderPos[0]) * glide;
   state.renderPos[1] += (state.player[1] - state.renderPos[1]) * glide;
+  state.wardenRender[0] += (state.warden[0] - state.wardenRender[0]) * glide;
+  state.wardenRender[1] += (state.warden[1] - state.wardenRender[1]) * glide;
   drawBoard(now);
   requestAnimationFrame(loop);
 }
@@ -856,20 +1010,30 @@ function stageRun({ maze, openDoors, takenKeys, atDoor, atExit, seconds, steps, 
   state.frozen = true;
 }
 
+function placeWardenOnRoad(roadIndex) {
+  const at = Math.max(0, Math.min(state.road.length - 1, roadIndex));
+  state.warden = [...state.road[at]];
+  state.wardenRender = [...state.warden];
+}
+
 function stageShot(n) {
   if (n === 1) {
     stageRun({ maze: 6, openDoors: 2, takenKeys: 3, atDoor: 2, seconds: 102, steps: 148, clearedUpTo: 6 });
-    showCallout('SEALED DOOR III AHEAD — 1 KEY HELD · PRESS E TO OPEN');
-    setMessage('Two seals open, the Ivory Key in hand. Sealed Door III blocks the road to dawn.');
+    placeWardenOnRoad(state.doors[2].roadIndex - 5);
+    state.facing = -1; // glancing back at the hunter, key clear of Seal III
+    showCallout('WARDEN VEX IS ' + wardenDistance() + ' STEPS BEHIND — OPEN SEAL III NOW!');
+    setMessage('Two seals open, Ivory Key in hand — and Warden Vex is closing in behind you.');
   } else if (n === 2) {
     stageRun({ maze: 11, openDoors: 4, takenKeys: 4, atDoor: 4, seconds: 161, steps: 236, clearedUpTo: 11, mapTarget: 78 });
     state.player = [state.doors[3].x, state.doors[3].y];
     state.renderPos = [...state.player];
+    placeWardenOnRoad(state.doors[3].roadIndex - 7);
     state.burst = { x: state.doors[3].x, y: state.doors[3].y, t: performance.now() - 260, color: '#ffb703' };
-    showCallout('SEAL IV OPEN — 4 OF 5 DOORS OPEN · ONE KEY LEFT');
-    setMessage('Seal IV swings wide. Only the Sun Key and Sealed Door V remain.');
+    showCallout('SEAL IV OPEN — 4 OF 5 · WARDEN VEX ' + wardenDistance() + ' STEPS BEHIND');
+    setMessage('Seal IV swings wide. Only the Sun Key and Sealed Door V remain — keep running.');
   } else if (n === 3) {
     stageRun({ maze: 6, openDoors: 5, takenKeys: 5, atExit: true, seconds: 138, steps: 214, clearedUpTo: 6 });
+    placeWardenOnRoad(2); // left behind at the entrance gate
     state.explored = new Set();
     for (let x = 0; x < state.spec.cols; x++) {
       for (let y = 0; y < state.spec.rows; y++) {
@@ -895,7 +1059,8 @@ function stageShot(n) {
     state.hintPath = findPath(state.walls, state.spec.cols, state.spec.rows,
       state.player, [state.doors[1].x, state.doors[1].y], blocked);
     state.hintUntil = performance.now() + 60000;
-    showCallout('MAZE 18 OF 18 — HINT THREAD TO SEALED DOOR II');
+    placeWardenOnRoad(backAt - 5);
+    showCallout('MAZE 18 — WARDEN VEX ' + wardenDistance() + ' STEPS BEHIND · FOLLOW THE THREAD');
     setMessage('The last vault maze. Coral Key held; the hint thread runs to Sealed Door II.');
   }
   renderAll();

@@ -16,13 +16,16 @@ body {
   padding: 7px 10px; box-shadow: 0 3px 0 #7a5a21;
 }
 #brand { flex: 1 1 auto; min-width: 300px; }
-#brand-title { font-size: 27px; font-weight: 900; letter-spacing: 2px; color: #173f35; line-height: 1; }
-#brand-sub { font-size: 13.5px; font-weight: 700; color: #8a4b12; margin-top: 3px; letter-spacing: .2px; }
+#brand-title { font-size: 32px; font-weight: 900; letter-spacing: 2px; color: #173f35; line-height: 1; }
+#brand-sub { font-size: 15px; font-weight: 700; color: #8a4b12; margin-top: 3px; letter-spacing: .2px; }
 .chip {
   display: flex; flex-direction: column; justify-content: center; align-items: center;
   background: #fffdf4; border: 2px solid #b98d3e; border-radius: 9px;
   padding: 3px 10px; min-width: 92px;
 }
+.chip.warden { background: #7a1408; border-color: #7a1408; min-width: 196px; }
+.chip.warden .chip-label { color: #ffb703; }
+.chip.warden .chip-value { color: #fff6df; font-size: 21px; }
 .chip.score { background: #173f35; border-color: #173f35; }
 .chip.score .chip-label { color: #f2c14e; }
 .chip.score .chip-value { color: #fff6df; }
@@ -43,8 +46,8 @@ body {
 #callout {
   position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
   background: #c93b1d; color: #fff6df; border: 3px solid #fff6df; outline: 2px solid #c93b1d;
-  font-family: Verdana, sans-serif; font-size: 16px; font-weight: 800; letter-spacing: .3px;
-  padding: 8px 16px; border-radius: 999px; white-space: nowrap;
+  font-family: Verdana, sans-serif; font-size: 19px; font-weight: 900; letter-spacing: .3px;
+  padding: 10px 20px; border-radius: 999px; white-space: nowrap;
   box-shadow: 0 4px 14px rgba(60, 30, 0, .45);
 }
 #banner {
@@ -74,19 +77,21 @@ body {
 .legend span { display: inline-flex; align-items: center; gap: 4px; }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; border: 1.5px solid #2c2114; }
 .hero-dot { background: #e4572e; }
+.warden-dot { background: #3b1163; }
 .key-dot { background: #ffb703; }
 .door-dot { background: #c93b1d; border-radius: 2px; }
 .dawn-dot { background: #ffd60a; }
 
-#seals { list-style: none; display: flex; flex-direction: column; gap: 3px; }
+#seals { list-style: none; display: flex; flex-direction: column; gap: 4px; }
 #seals li {
   display: flex; align-items: center; gap: 8px;
-  font-family: Verdana, sans-serif; font-size: 12.5px; font-weight: 700;
-  background: #fffdf4; border: 1.5px solid #d9bc7a; border-radius: 7px; padding: 3.5px 8px;
+  font-family: Verdana, sans-serif; font-size: 13.5px; font-weight: 700;
+  background: #fffdf4; border: 2px solid #d9bc7a; border-radius: 8px; padding: 4.5px 8px;
 }
 #seals li .seal-badge {
-  flex: 0 0 52px; text-align: center; border-radius: 5px; padding: 1px 0;
-  background: #c93b1d; color: #fff6df; font-size: 11px; letter-spacing: .5px;
+  flex: 0 0 66px; text-align: center; border-radius: 999px; padding: 3px 0;
+  background: radial-gradient(circle at 35% 30%, #f0713a, #a82c12); color: #fff6df;
+  border: 2px solid #ffb703; font-size: 12.5px; font-weight: 900; letter-spacing: .5px;
 }
 #seals li.open .seal-badge { background: #14705c; }
 #seals li .seal-state { margin-left: auto; font-size: 11px; letter-spacing: .4px; }
